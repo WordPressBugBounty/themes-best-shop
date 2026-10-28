@@ -526,6 +526,7 @@ if ( ! function_exists( 'best_shop_header_style' ) ) :
 				position: absolute;
 				clip: rect(1px, 1px, 1px, 1px);
 				}
+	
 			<?php
 			// If the user has set a custom color for the text use that.
 		else :
@@ -534,6 +535,7 @@ if ( ! function_exists( 'best_shop_header_style' ) ) :
 			.site-description {
 				color: #<?php echo esc_attr( $header_text_color ); ?>;
 			}
+
 		<?php endif; ?>
 		</style>
 		<?php
@@ -755,6 +757,8 @@ function best_shop_set_all_product_categories () {
 				
 				}
 				
+	
+				
 }
 
 
@@ -766,38 +770,188 @@ add_action( 'best_shop_loop_add_to_cart', 'woocommerce_template_loop_add_to_cart
  * Displays theme info / quick help 
  */
 
-global $pagenow;
-  
+/**
+ * Dismiss admin notice via secure GET request (fallback).
+ */
+function best_shop_dismiss_admin_notice_handler() {
+	if ( ! isset( $_GET['best_shop_hide_admin_notice'] ) ) {
+		return;
+	}
 
+	if ( ! current_user_can( 'edit_theme_options' ) ) {
+		return;
+	}
 
-if($pagenow == 'index.php' || $pagenow == 'themes.php'){
-  if ( isset( $_GET['hide_admin_notice'] ) ) {
-        update_option('best_shop_hide_admin_notice', 'apri6-dismiss-notice');
-  } else {
+	check_admin_referer( 'best_shop_dismiss_notice_nonce', '_wpnonce' );
 
-      $best_shop_notice = get_option('best_shop_hide_admin_notice', '');
-      if ($best_shop_notice != 'apri6-dismiss-notice' || $best_shop_notice == '') {	
-         add_action( 'admin_notices', 'best_shop_admin_notice_info' );
-      }
-  }
+	update_option( 'best_shop_hide_admin_notice', 2607 );
+
+	// Remove query arguments and safely redirect to avoid repeat submissions
+	$redirect_url = remove_query_arg( array( 'best_shop_hide_admin_notice', '_wpnonce' ) );
+	wp_safe_redirect( $redirect_url );
+	exit;
+}
+add_action( 'admin_init', 'best_shop_dismiss_admin_notice_handler' );
+
+/**
+ * Dismiss admin notice via AJAX.
+ */
+function best_shop_ajax_dismiss_admin_notice() {
+	check_ajax_referer( 'best_shop_dismiss_notice_nonce', 'nonce' );
+
+	if ( ! current_user_can( 'edit_theme_options' ) ) {
+		wp_send_json_error( array( 'message' => esc_html__( 'Unauthorized user', 'best-shop' ) ), 403 );
+	}
+
+	update_option( 'best_shop_hide_admin_notice', 2607 );
+	wp_send_json_success();
+}
+add_action( 'wp_ajax_best_shop_dismiss_admin_notice', 'best_shop_ajax_dismiss_admin_notice' );
+
+/**
+ * Check if Best Shop Pro plugin is installed and active.
+ *
+ * @return bool
+ */
+function best_shop_is_pro_plugin_installed() {
+	if ( function_exists( 'best_shop_pro_textdomain' ) || defined( 'BEST_SHOP_PRO_VERSION' ) ) {
+		return true;
+	}
+
+	if ( ! function_exists( 'is_plugin_active' ) ) {
+		include_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+
+	return is_plugin_active( 'best-shop-pro/best-shop-pro.php' );
 }
 
+/**
+ * Get the installed/active version of Best Shop Pro plugin.
+ *
+ * @return string Version string if found, empty string otherwise.
+ */
+function best_shop_get_pro_plugin_version() {
+	if ( defined( 'BEST_SHOP_PRO_VERSION' ) ) {
+		return BEST_SHOP_PRO_VERSION;
+	}
+	if ( defined( 'BEST_SHOP_PRO_VER' ) ) {
+		return BEST_SHOP_PRO_VER;
+	}
+	if ( defined( 'BEST_SHOP_VERSION' ) && function_exists( 'best_shop_pro_textdomain' ) ) {
+		return BEST_SHOP_VERSION;
+	}
+
+	$plugin_file = WP_PLUGIN_DIR . '/best-shop-pro/best-shop-pro.php';
+	if ( file_exists( $plugin_file ) ) {
+		$plugin_data = get_file_data( $plugin_file, array( 'Version' => 'Version' ) );
+		if ( ! empty( $plugin_data['Version'] ) ) {
+			return $plugin_data['Version'];
+		}
+	}
+
+	if ( ! function_exists( 'get_plugins' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+	$plugins = get_plugins();
+	foreach ( $plugins as $plugin_path => $plugin_info ) {
+		if ( strpos( $plugin_path, 'best-shop-pro' ) !== false && ! empty( $plugin_info['Version'] ) ) {
+			return $plugin_info['Version'];
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Display theme quick setup & info admin notice.
+ */
 function best_shop_admin_notice_info() {
+	global $pagenow;
 
-  $class = 'notice notice-info is-dismissible';
-  $message = __( 'Customize page Header: Edit page >Header style, More Options goto customizer >Theme Options. Theme custom widgets are starting + sign.', 'best-shop' );
-  $dismiss = __( 'Dismiss', 'best-shop');
-  $tutorial = __( 'Tutorials / Upgrade to PRO version', 'best-shop');
-  if (function_exists('best_shop_pro_textdomain')){
-      $tutorial = __( 'Theme Tutorials', 'best-shop');
-  }
-  printf( '<div class="%1$s"> <p> 
+	// Show only on Dashboard (index.php) and Themes (themes.php)
+	if ( ! in_array( $pagenow, array( 'index.php', 'themes.php' ), true ) ) {
+		return;
+	}
 
-  <a class="best-shop-btn-get-started button button-primary best-shop-button-padding" href="#" data-name="" data-slug="" >'.esc_html__("Install Demos","best-shop").'</a>	
-  <a class="button button-primary best-shop-button-padding" target="_blank" href="'.esc_url( "https://www.gradientthemes.com/product/wordpress-shopping-cart-theme/" ).'" ><b>'.$tutorial.'</b></a>
-  <span>%2$s</span>&nbsp;&nbsp; <em><a href="?hide_admin_notice" target="_self"  class="dismiss-notice">%3$s</a></em> </p></div>', esc_attr( $class ), esc_html( $message ), esc_html( $dismiss ) ); 
+	// Permission check
+	if ( ! current_user_can( 'edit_theme_options' ) ) {
+		return;
+	}
 
+	// Dismissed only when best_shop_hide_admin_notice value is 2607
+	$dismissed = get_option( 'best_shop_hide_admin_notice', '' );
+	if ( '2608' === (string) $dismissed ) {
+		return;
+	}
+
+	$btn_extra_cls = '';
+	$btn_style     = '';
+
+	// Only check version and display warning if Best Shop Pro plugin is installed
+	if ( best_shop_is_pro_plugin_installed() ) {
+		$pro_version = best_shop_get_pro_plugin_version();
+
+		if ( ! empty( $pro_version ) && version_compare( $pro_version, '2.2.4', '<' ) ) {
+			$tutorial_text = __( 'Pro plugin is outdated, Please update Pro plugin...', 'best-shop' );
+			$btn_extra_cls = ' best-shop-btn-warning';
+			$btn_style     = 'background: #d63638; border-color: #b32d2e; color: #fff;';
+		} else {
+			$tutorial_text = __( 'Theme Tutorials', 'best-shop' );
+		}
+	} else {
+		// Not installed: skip version check, do not display warning
+		$tutorial_text = __( 'Tutorials / Upgrade to PRO version', 'best-shop' );
+	}
+
+	$dismiss_nonce = wp_create_nonce( 'best_shop_dismiss_notice_nonce' );
+	$dismiss_url   = wp_nonce_url( add_query_arg( 'best_shop_hide_admin_notice', '2607' ), 'best_shop_dismiss_notice_nonce' );
+	?>
+	<div class="notice notice-info is-dismissible best-shop-admin-notice" data-nonce="<?php echo esc_attr( $dismiss_nonce ); ?>">
+		<p>
+			<a class="best-shop-btn-get-started button button-primary best-shop-button-padding" href="#" data-name="" data-slug="">
+				<?php esc_html_e( 'Install Demos', 'best-shop' ); ?>
+			</a>
+			<a class="button button-primary best-shop-button-padding<?php echo esc_attr( $btn_extra_cls ); ?>" <?php if ( ! empty( $btn_style ) ) : ?>style="<?php echo esc_attr( $btn_style ); ?>"<?php endif; ?> target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( 'https://www.gradientthemes.com/product/wordpress-shopping-cart-theme/' ); ?>">
+				<b><?php echo esc_html( $tutorial_text ); ?></b>
+			</a>
+			<span><?php esc_html_e( 'Customize page Header: Edit page >Header style, More Options goto customizer >Theme Options. ', 'best-shop' ); ?></span>&nbsp;&nbsp;
+			<em><a href="<?php echo esc_url( $dismiss_url ); ?>" class="best-shop-dismiss-link dismiss-notice"><?php esc_html_e( 'Dismiss', 'best-shop' ); ?></a></em>
+		</p>
+	</div>
+	<?php
 }
+add_action( 'admin_notices', 'best_shop_admin_notice_info' );
+
+/**
+ * Enqueue AJAX dismiss script for admin notice.
+ */
+function best_shop_dismiss_admin_notice_script() {
+	if ( '2608' === (string) get_option( 'best_shop_hide_admin_notice', '' ) ) {
+		return;
+	}
+	?>
+	<script type="text/javascript">
+	jQuery(document).ready(function($) {
+		// Dismiss text link: close forever (save 2607 in database via AJAX)
+		$(document).on('click', '.best-shop-admin-notice .best-shop-dismiss-link', function(e) {
+			e.preventDefault();
+			var $notice = $(this).closest('.best-shop-admin-notice');
+			$notice.fadeTo(100, 0, function() {
+				$notice.slideUp(100, function() {
+					$notice.remove();
+				});
+			});
+			var nonce = $notice.data('nonce');
+			$.post(ajaxurl, {
+				action: 'best_shop_dismiss_admin_notice',
+				nonce: nonce
+			});
+		});
+	});
+	</script>
+	<?php
+}
+add_action( 'admin_footer', 'best_shop_dismiss_admin_notice_script' );
 
 
 add_action( 'admin_enqueue_scripts', 'best_shop_load_admin_style' );
