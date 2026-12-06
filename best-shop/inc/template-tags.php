@@ -249,6 +249,7 @@ if ( ! function_exists( 'best_shop_primary_navigation' ) ) :
                         array(
                             'theme_location'  => 'primary-menu',
                             'menu_id'         => 'primary-menu',
+                            'menu_class'      => 'menu nav-menu',
                             'container_class' => 'primary-menu-container',
                             'fallback_cb'     => 'best_shop_primary_menu_fallback',
                         )
@@ -329,7 +330,7 @@ if( ! function_exists( 'best_shop_primary_menu_fallback' ) ) :
 function best_shop_primary_menu_fallback(){
 	?>
         <div class="primary-menu-container">
-			<ul id="primary-menu" class="nav-menu">
+			<ul id="primary-menu" class="menu nav-menu">
 				<li><a href="<?php echo esc_url( admin_url( 'nav-menus.php' ) ); ?>"><?php echo esc_html__( 'Click here to add a menu', 'best-shop' ); ?></a></li>
 			</ul>
         </div>

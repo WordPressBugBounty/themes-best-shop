@@ -75,6 +75,7 @@ do_action( 'best_shop_doctype' );
                             wp_nav_menu( array( 'container_class' => 'top-bar-menu', 
                                                 'theme_location'  =>  'top-bar-left-menu', 
                                                 'depth' =>  1,
+                                                'fallback_cb' => false,
                                             ) );
                             
                         } elseif(best_shop_get_setting('top_bar_left_content') === 'contacts'){
@@ -106,6 +107,7 @@ do_action( 'best_shop_doctype' );
                       wp_nav_menu( array( 'container_class' => 'top-bar-menu', 
                                         'theme_location' =>  'top-bar-right-menu', 
                                         'depth' =>  1,
+                                        'fallback_cb' => false,
                                       ) );                         
                      } elseif(best_shop_get_setting('top_bar_right_content') === 'social'){
                          
@@ -116,6 +118,7 @@ do_action( 'best_shop_doctype' );
                        wp_nav_menu( array( 'container_class' => 'top-bar-menu', 
                                         'theme_location' =>  'top-bar-right-menu', 
                                         'depth' =>  1,
+                                        'fallback_cb' => false,
                                       ) );
                          
                         best_shop_social_links( true );

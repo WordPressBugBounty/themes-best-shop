@@ -770,6 +770,10 @@ add_action( 'best_shop_loop_add_to_cart', 'woocommerce_template_loop_add_to_cart
  * Displays theme info / quick help 
  */
 
+if ( ! defined( 'BEST_SHOP_ADMIN_NOTICE_VERSION' ) ) {
+	define( 'BEST_SHOP_ADMIN_NOTICE_VERSION', '2609' );
+}
+
 /**
  * Dismiss admin notice via secure GET request (fallback).
  */
@@ -784,7 +788,7 @@ function best_shop_dismiss_admin_notice_handler() {
 
 	check_admin_referer( 'best_shop_dismiss_notice_nonce', '_wpnonce' );
 
-	update_option( 'best_shop_hide_admin_notice', 2607 );
+	update_option( 'best_shop_hide_admin_notice', BEST_SHOP_ADMIN_NOTICE_VERSION );
 
 	// Remove query arguments and safely redirect to avoid repeat submissions
 	$redirect_url = remove_query_arg( array( 'best_shop_hide_admin_notice', '_wpnonce' ) );
@@ -803,7 +807,7 @@ function best_shop_ajax_dismiss_admin_notice() {
 		wp_send_json_error( array( 'message' => esc_html__( 'Unauthorized user', 'best-shop' ) ), 403 );
 	}
 
-	update_option( 'best_shop_hide_admin_notice', 2607 );
+	update_option( 'best_shop_hide_admin_notice', BEST_SHOP_ADMIN_NOTICE_VERSION );
 	wp_send_json_success();
 }
 add_action( 'wp_ajax_best_shop_dismiss_admin_notice', 'best_shop_ajax_dismiss_admin_notice' );
@@ -878,9 +882,9 @@ function best_shop_admin_notice_info() {
 		return;
 	}
 
-	// Dismissed only when best_shop_hide_admin_notice value is 2607
+	// Dismissed only when best_shop_hide_admin_notice matches BEST_SHOP_ADMIN_NOTICE_VERSION
 	$dismissed = get_option( 'best_shop_hide_admin_notice', '' );
-	if ( '2608' === (string) $dismissed ) {
+	if ( (string) BEST_SHOP_ADMIN_NOTICE_VERSION === (string) $dismissed ) {
 		return;
 	}
 
@@ -904,7 +908,7 @@ function best_shop_admin_notice_info() {
 	}
 
 	$dismiss_nonce = wp_create_nonce( 'best_shop_dismiss_notice_nonce' );
-	$dismiss_url   = wp_nonce_url( add_query_arg( 'best_shop_hide_admin_notice', '2607' ), 'best_shop_dismiss_notice_nonce' );
+	$dismiss_url   = wp_nonce_url( add_query_arg( 'best_shop_hide_admin_notice', BEST_SHOP_ADMIN_NOTICE_VERSION ), 'best_shop_dismiss_notice_nonce' );
 	?>
 	<div class="notice notice-info is-dismissible best-shop-admin-notice" data-nonce="<?php echo esc_attr( $dismiss_nonce ); ?>">
 		<p>
@@ -921,37 +925,6 @@ function best_shop_admin_notice_info() {
 	<?php
 }
 add_action( 'admin_notices', 'best_shop_admin_notice_info' );
-
-/**
- * Enqueue AJAX dismiss script for admin notice.
- */
-function best_shop_dismiss_admin_notice_script() {
-	if ( '2608' === (string) get_option( 'best_shop_hide_admin_notice', '' ) ) {
-		return;
-	}
-	?>
-	<script type="text/javascript">
-	jQuery(document).ready(function($) {
-		// Dismiss text link: close forever (save 2607 in database via AJAX)
-		$(document).on('click', '.best-shop-admin-notice .best-shop-dismiss-link', function(e) {
-			e.preventDefault();
-			var $notice = $(this).closest('.best-shop-admin-notice');
-			$notice.fadeTo(100, 0, function() {
-				$notice.slideUp(100, function() {
-					$notice.remove();
-				});
-			});
-			var nonce = $notice.data('nonce');
-			$.post(ajaxurl, {
-				action: 'best_shop_dismiss_admin_notice',
-				nonce: nonce
-			});
-		});
-	});
-	</script>
-	<?php
-}
-add_action( 'admin_footer', 'best_shop_dismiss_admin_notice_script' );
 
 
 add_action( 'admin_enqueue_scripts', 'best_shop_load_admin_style' );

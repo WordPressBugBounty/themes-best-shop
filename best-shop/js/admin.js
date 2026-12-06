@@ -1,23 +1,37 @@
 ( function( $ ){
     $( document ).ready( function(){
-						
+
       $( '.best-shop-btn-get-started' ).on( 'click', function( e ) {
           e.preventDefault();
-          $( this ).html( 'Processing... Please wait' ).addClass( 'updating-message' );
-          $.post( best_shop_ajax_object.ajax_url, { 'action' : 'install_act_plugin' }, function( response ){
-              location.href = 'themes.php?page=advanced-import';
+          var $button = $( this );
+          var originalText = $button.html();
+          $button.html( 'Processing... Please wait' ).addClass( 'updating-message' );
+
+          $.post(
+              best_shop_ajax_object.ajax_url,
+              {
+                  action: 'install_act_plugin',
+                  nonce:  best_shop_ajax_object.nonce
+              },
+              function( response ) {
+                  if ( response && response.success ) {
+                      location.href = 'themes.php?page=advanced-import';
+                  } else {
+                      $button.html( originalText ).removeClass( 'updating-message' );
+                  }
+              }
+          ).fail( function() {
+              $button.html( originalText ).removeClass( 'updating-message' );
           } );
       } );
 
-      // Dismiss theme admin notice via AJAX
-      $( document ).on( 'click', '.best-shop-admin-notice .notice-dismiss, .best-shop-admin-notice .best-shop-dismiss-link', function( e ) {
-          if ( $( this ).hasClass( 'best-shop-dismiss-link' ) ) {
-              e.preventDefault();
-          }
+      // Dismiss theme admin notice permanently via AJAX (text link only; X button closes temporarily)
+      $( document ).on( 'click', '.best-shop-admin-notice .best-shop-dismiss-link', function( e ) {
+          e.preventDefault();
           var $notice = $( this ).closest( '.best-shop-admin-notice' );
           var nonce   = $notice.data( 'nonce' );
-          var ajaxUrl = ( typeof best_shop_ajax_object !== 'undefined' && best_shop_ajax_object.ajax_url ) 
-              ? best_shop_ajax_object.ajax_url 
+          var ajaxUrl = ( typeof best_shop_ajax_object !== 'undefined' && best_shop_ajax_object.ajax_url )
+              ? best_shop_ajax_object.ajax_url
               : ( typeof ajaxurl !== 'undefined' ? ajaxurl : '' );
 
           if ( ajaxUrl && nonce ) {
@@ -35,4 +49,4 @@
       } );
     } );
 
-}( jQuery ) )
+}( jQuery ) );

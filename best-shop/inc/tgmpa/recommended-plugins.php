@@ -128,54 +128,82 @@ function best_shop_register_required_plugins() {
  * require_once dirname( __FILE__ ) . '/path/to/class-tgm-plugin-activation.php';
  */
 
-function best_shop_admin_enqueue_scripts(){	
-	wp_enqueue_script( 'best-shop-admin-script', get_template_directory_uri() . '/js/admin.js', array( 'jquery' ), '', true );
-    wp_localize_script( 'best-shop-admin-script', 'best_shop_ajax_object',
-        array( 'ajax_url' => admin_url( 'admin-ajax.php' ) )
-    );
+function best_shop_admin_enqueue_scripts(){
+	wp_enqueue_script( 'best-shop-admin-script', get_template_directory_uri() . '/js/admin.js', array( 'jquery' ), best_shop_VERSION, true );
+	wp_localize_script(
+		'best-shop-admin-script',
+		'best_shop_ajax_object',
+		array(
+			'ajax_url' => admin_url( 'admin-ajax.php' ),
+			'nonce'    => wp_create_nonce( 'best_shop_install_plugin_nonce' ),
+		)
+	);
 }
 add_action( 'admin_enqueue_scripts', 'best_shop_admin_enqueue_scripts' );
 
 add_action( 'wp_ajax_install_act_plugin', 'best_shop_admin_install_plugin' );
 
 function best_shop_admin_install_plugin() {
-    /**
-     * Install Plugin.
-     */
-    include_once ABSPATH . '/wp-admin/includes/file.php';
-    include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-    include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+	check_ajax_referer( 'best_shop_install_plugin_nonce', 'nonce' );
 
-    if ( ! file_exists( WP_PLUGIN_DIR . '/gradient-starter-templates' ) ) {
-        $api = plugins_api( 'plugin_information', array(
-            'slug'   => sanitize_key( wp_unslash( 'gradient-starter-templates' ) ),
-            'fields' => array(
-                'sections' => false,
-            ),
-        ) );
+	if ( ! current_user_can( 'install_plugins' ) || ! current_user_can( 'activate_plugins' ) ) {
+		wp_send_json_error(
+			array(
+				'message' => esc_html__( 'You do not have permission to install or activate plugins.', 'best-shop' ),
+			),
+			403
+		);
+	}
 
-        $skin     = new WP_Ajax_Upgrader_Skin();
-        $upgrader = new Plugin_Upgrader( $skin );
-        $result   = $upgrader->install( $api->download_link );
-    }
-	
-    if ( ! file_exists( WP_PLUGIN_DIR . '/advanced-import' ) ) {
-        $api = plugins_api( 'plugin_information', array(
-            'slug'   => sanitize_key( wp_unslash( 'advanced-import' ) ),
-            'fields' => array(
-                'sections' => false,
-            ),
-        ) );
+	/**
+	 * Install Plugin.
+	 */
+	include_once ABSPATH . 'wp-admin/includes/file.php';
+	include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+	include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+	include_once ABSPATH . 'wp-admin/includes/plugin.php';
 
-        $skin     = new WP_Ajax_Upgrader_Skin();
-        $upgrader = new Plugin_Upgrader( $skin );
-        $result   = $upgrader->install( $api->download_link );
-    }	
+	$plugins_to_install = array(
+		'gradient-starter-templates' => 'gradient-starter-templates/gradient-starter-templates.php',
+		'advanced-import'            => 'advanced-import/advanced-import.php',
+	);
 
-    // Activate plugin.
-    if ( current_user_can( 'activate_plugin' ) ) {
-        $result = activate_plugin( 'gradient-starter-templates/gradient-starter-templates.php' );		
-        $result = activate_plugin( 'advanced-import/advanced-import.php' );
-		
-    }
+	foreach ( $plugins_to_install as $slug => $plugin_file ) {
+		if ( ! file_exists( WP_PLUGIN_DIR . '/' . $slug ) ) {
+			$api = plugins_api(
+				'plugin_information',
+				array(
+					'slug'   => sanitize_key( $slug ),
+					'fields' => array(
+						'sections' => false,
+					),
+				)
+			);
+
+			if ( is_wp_error( $api ) || empty( $api->download_link ) ) {
+				wp_send_json_error(
+					array(
+						'message' => is_wp_error( $api ) ? $api->get_error_message() : esc_html__( 'Plugin download link unavailable.', 'best-shop' ),
+					)
+				);
+			}
+
+			$skin     = new WP_Ajax_Upgrader_Skin();
+			$upgrader = new Plugin_Upgrader( $skin );
+			$result   = $upgrader->install( $api->download_link );
+
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+			}
+		}
+
+		if ( file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) && ! is_plugin_active( $plugin_file ) ) {
+			$activated = activate_plugin( $plugin_file );
+			if ( is_wp_error( $activated ) ) {
+				wp_send_json_error( array( 'message' => $activated->get_error_message() ) );
+			}
+		}
+	}
+
+	wp_send_json_success();
 }
